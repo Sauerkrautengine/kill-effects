@@ -10,6 +10,8 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import com.example.killeffects.effect.StageBlocks;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -37,7 +39,11 @@ public final class KillEffectsClient implements ClientModInitializer {
             ClientKillDetector.tick(client);
             EffectManager.tick(client);
         });
+        // Effect blocks only exist on this client, so clicks on them must not be sent to the server
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) ->
+                StageBlocks.isFake(entity) ? InteractionResult.FAIL : InteractionResult.PASS);
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
+            if (StageBlocks.isFake(entity)) return InteractionResult.FAIL;
             if (level.isClientSide() && player == Minecraft.getInstance().player && entity instanceof Player victim) {
                 ClientKillDetector.onAttack(victim);
             }
@@ -66,7 +72,8 @@ public final class KillEffectsClient implements ClientModInitializer {
                         .then(ClientCommands.argument("effect", StringArgumentType.word())
                                 .executes(context -> playTest(context.getSource(), StringArgumentType.getString(context, "effect")))))
                 .then(ClientCommands.literal("debug").executes(context -> {
-                    context.getSource().sendFeedback(Component.literal("[KillEffects] 3D renderer: " + VisualEffectRenderer.stats()));
+                    context.getSource().sendFeedback(Component.literal("[KillEffects] " + EffectManager.debugStatus()
+                            + "; renderer: " + VisualEffectRenderer.stats()));
                     return 1;
                 }))
                 .then(ClientCommands.literal("list").executes(context -> {
