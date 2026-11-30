@@ -3,8 +3,10 @@ package com.example.killeffects.effect;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import com.example.killeffects.mixin.FallingBlockEntityAccessor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,9 +34,6 @@ public final class StageBlocks {
     }
 
     private static final Set<Integer> FAKE_IDS = ConcurrentHashMap.newKeySet();
-    /** Far outside the world: the factory below tries to clear this position, which then does nothing. */
-    private static final BlockPos NOWHERE = new BlockPos(0, -100000, 0);
-
     private final ClientLevel level;
     private final List<Piece> pieces = new ArrayList<>();
 
@@ -48,11 +47,17 @@ public final class StageBlocks {
     }
 
     Piece spawn(BlockState state, double x, double y, double z) {
-        FallingBlockEntity entity = FallingBlockEntity.fall(level, NOWHERE, state);
+        // FallingBlockEntity.fall(...) also writes/removes a real block at its
+        // source position. Build the render-only entity directly so no world
+        // block is changed and no out-of-height spawn position can discard it.
+        FallingBlockEntity entity = new FallingBlockEntity(EntityTypes.FALLING_BLOCK, level);
+        ((FallingBlockEntityAccessor) entity).killeffects$setBlockState(state);
         entity.setNoGravity(true);
         entity.noPhysics = true;
         entity.setPos(x, y, z);
         entity.setOldPosAndRot();
+        entity.setStartPos(BlockPos.containing(x, y, z));
+        entity.dropItem = false;
         level.addEntity(entity);
         FAKE_IDS.add(entity.getId());
         Piece piece = new Piece(entity, x, y, z);
