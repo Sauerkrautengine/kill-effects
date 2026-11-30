@@ -29,6 +29,13 @@ public final class EffectManager {
         return EFFECTS.stream().filter(e -> e.id().equals(id)).findFirst().orElse(EFFECTS.getFirst());
     }
 
+    /** Makes the debug command explain why mesh-render counters can be zero. */
+    public static String debugStatus() {
+        if (playing == null) return "effect=none";
+        return "effect=" + playing.id() + ", mode=" + (playing.usesEntities() ? "client block entities" : "mesh renderer")
+                + ", age=" + age + "/" + playing.duration();
+    }
+
     public static void playKillEffect(Minecraft client, int effectIndex, BlockPos position) {
         if (effectIndex < 0 || effectIndex >= EFFECTS.size()) return;
         KillEffect effect = EFFECTS.get(effectIndex);
@@ -86,6 +93,3 @@ public final class EffectManager {
         playingLevel = null;
     }
 }
-
-
-
